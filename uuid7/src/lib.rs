@@ -9,7 +9,7 @@ struct State {
     counter: u16,
 }
 
-pub fn generate_uuid7() -> Result<u128, String> {
+pub fn generate_uuid7() -> anyhow::Result<u128> {
     let mut rng = rand::rng();
 
     // This state is required for monotonicity.
@@ -22,13 +22,10 @@ pub fn generate_uuid7() -> Result<u128, String> {
 
     let mut state = state_mutex
         .lock()
-        .map_err(|_| "Mutex poisoned".to_string())?;
+        .map_err(|_| anyhow::anyhow!("UUID state mutex is poisoned"))?;
 
     // 48 bits
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_millis() as u64;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64;
 
     let current_ts = now & 0xFFFF_FFFF_FFFF;
 
@@ -36,18 +33,20 @@ pub fn generate_uuid7() -> Result<u128, String> {
         state.last_timestamp = current_ts;
         state.counter = 0;
     } else {
-        // Clock hasn't moved or moved backwards.
-        // Increment counter to preserve monotonicity.
+        // Clock hasn't moved, moved backwards, or we are overflowing.
         if state.counter >= 0xFFF {
-            return Err("UUIDv7 counter overflow within the same millisecond".to_string());
+            // Counter overflow: Increment timestamp (clock drift) to preserve monotonicity
+            state.last_timestamp += 1;
+            state.counter = 0;
+        } else {
+            state.counter += 1;
         }
-        state.counter += 1;
     }
 
     let unix_ts_ms = state.last_timestamp;
     let monotonic_counter = state.counter;
 
-    // Drop the lock explicitly to minimize contention, though strictly not needed before the calc
+    // Drop the lock
     drop(state);
 
     // 4 bits
@@ -92,6 +91,26 @@ mod tests {
         for _ in 0..1000 {
             let curr = generate_uuid7().unwrap();
             assert!(curr > prev, "UUIDs should be strictly increasing");
+            prev = curr;
+        }
+    }
+
+    #[test]
+    fn test_high_throughput() {
+        // This test generates enough UUIDs to force a counter overflow
+        // and verifies that the generator handles it gracefully (clock drift)
+        // without returning an error.
+        let count = 10_000;
+        let mut prev = 0;
+
+        for i in 0..count {
+            let curr = generate_uuid7().expect("Should not fail under high load");
+            if i > 0 {
+                assert!(
+                    curr > prev,
+                    "UUIDs must be monotonic even during overflow/drift"
+                );
+            }
             prev = curr;
         }
     }
