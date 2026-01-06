@@ -15,6 +15,6 @@
 	"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "794258287b6e433e8d22a17640d44599" }],
 
 	"triggers": {
-		"crons": ["0 9 * * *"],
+		"crons": ["0 15 * * *"],
 	},
 }
