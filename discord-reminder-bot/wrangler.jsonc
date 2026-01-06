@@ -7,9 +7,14 @@
 	"name": "discord-reminder-bot",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-01-03",
+	"compatibility_flags": ["nodejs_compat"],
 	"observability": {
 		"enabled": true,
 	},
 
 	"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "794258287b6e433e8d22a17640d44599" }],
+
+	"triggers": {
+		"crons": ["0 9 * * *"],
+	},
 }
