@@ -1,3 +1,5 @@
+import { drizzle } from 'drizzle-orm/node-postgres';
+
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		return new Response('Hello World!');
