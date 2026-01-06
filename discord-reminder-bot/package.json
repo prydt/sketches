@@ -18,7 +18,9 @@
 		"wrangler": "^4.54.0"
 	},
 	"dependencies": {
+		"discord-interactions": "^4.4.0",
 		"drizzle-orm": "^0.45.1",
+		"hono": "^4.11.3",
 		"pg": "^8.16.3"
 	}
 }
