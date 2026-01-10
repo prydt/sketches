@@ -264,21 +264,15 @@ async function sendDailyReminders(env: Bindings) {
 	const db = drizzle(pool);
 
 	try {
-		console.log("[Scheduled] Starting daily reminder task");
 		// Get all unique Discord user IDs
 		const allFriends = await db.select().from(friendsTable);
 		const userIds = [...new Set(allFriends.map((f) => f.discordUserId))];
-		console.log(
-			`[Scheduled] Found ${userIds.length} unique users with ${allFriends.length} total friends`,
-		);
 
 		for (const userId of userIds) {
-			console.log(`[Scheduled] Processing user ${userId}`);
 			// Get all friends for this user
 			const friends = allFriends.filter((f) => f.discordUserId === userId);
 
 			if (friends.length === 0) {
-				console.log(`[Scheduled] User ${userId} has no friends, skipping`);
 				continue;
 			}
 
@@ -298,14 +292,8 @@ async function sendDailyReminders(env: Bindings) {
 			);
 
 			if (!selectedFriend) {
-				console.log(
-					`[Scheduled] No friend selected for user ${userId}, skipping`,
-				);
 				continue;
 			}
-			console.log(
-				`[Scheduled] Selected friend "${selectedFriend}" for user ${userId}`,
-			);
 
 			// Update the last reminded date
 			await db
@@ -317,9 +305,6 @@ async function sendDailyReminders(env: Bindings) {
 						eq(friendsTable.friendName, selectedFriend),
 					),
 				);
-			console.log(
-				`[Scheduled] Updated lastRemindedAt for user ${userId}, friend "${selectedFriend}"`,
-			);
 
 			// Send DM to user via Discord API
 			try {
@@ -339,9 +324,6 @@ async function sendDailyReminders(env: Bindings) {
 				);
 
 				const dmChannel = (await dmChannelResponse.json()) as { id: string };
-				console.log(
-					`[Scheduled] Created DM channel ${dmChannel.id} for user ${userId}`,
-				);
 
 				// Send message
 				await fetch(
@@ -357,9 +339,6 @@ async function sendDailyReminders(env: Bindings) {
 						}),
 					},
 				);
-				console.log(
-					`[Scheduled] Sent reminder to user ${userId} about friend "${selectedFriend}"`,
-				);
 			} catch (error) {
 				console.error(
 					`[Scheduled] Failed to send DM to user ${userId}:`,
@@ -367,7 +346,6 @@ async function sendDailyReminders(env: Bindings) {
 				);
 			}
 		}
-		console.log("[Scheduled] Daily reminder task completed");
 	} finally {
 		await pool.end();
 	}
