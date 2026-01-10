@@ -1,9 +1,13 @@
-import { Hono } from 'hono';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
-import { verifyKey, InteractionType, InteractionResponseType } from 'discord-interactions';
-import { friendsTable } from './db/schema';
-import { eq, and } from 'drizzle-orm';
+import { Hono } from "hono";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import {
+	verifyKey,
+	InteractionType,
+	InteractionResponseType,
+} from "discord-interactions";
+import { friendsTable } from "./db/schema";
+import { eq, and } from "drizzle-orm";
 
 type Bindings = {
 	HYPERDRIVE: Hyperdrive;
@@ -14,9 +18,12 @@ type Bindings = {
 const app = new Hono<{ Bindings: Bindings }>();
 
 // Verify Discord request signature
-async function verifyDiscordRequest(request: Request, env: Bindings): Promise<boolean> {
-	const signature = request.headers.get('X-Signature-Ed25519');
-	const timestamp = request.headers.get('X-Signature-Timestamp');
+async function verifyDiscordRequest(
+	request: Request,
+	env: Bindings,
+): Promise<boolean> {
+	const signature = request.headers.get("X-Signature-Ed25519");
+	const timestamp = request.headers.get("X-Signature-Timestamp");
 
 	if (!signature || !timestamp) {
 		return false;
@@ -41,7 +48,12 @@ function selectFriendWeighted(
 	const friendsWithWeights = friends
 		.filter((f) => f.friendName !== lastRecommendedFriend) // Never recommend same person two days in a row
 		.map((friend) => {
-			const daysSince = Math.max(1, Math.floor((now.getTime() - friend.lastRemindedAt.getTime()) / DAY_IN_MS));
+			const daysSince = Math.max(
+				1,
+				Math.floor(
+					(now.getTime() - friend.lastRemindedAt.getTime()) / DAY_IN_MS,
+				),
+			);
 			return {
 				friendName: friend.friendName,
 				weight: daysSince,
@@ -69,11 +81,11 @@ function selectFriendWeighted(
 }
 
 // Discord interactions endpoint
-app.post('/interactions', async (c) => {
+app.post("/interactions", async (c) => {
 	const isValid = await verifyDiscordRequest(c.req.raw, c.env);
 
 	if (!isValid) {
-		return c.text('Invalid request signature', 401);
+		return c.text("Invalid request signature", 401);
 	}
 
 	const interaction = await c.req.json();
@@ -85,7 +97,9 @@ app.post('/interactions', async (c) => {
 
 	// Handle APPLICATION_COMMAND
 	if (interaction.type === InteractionType.APPLICATION_COMMAND) {
-		const pool = new Pool({ connectionString: c.env.HYPERDRIVE.connectionString });
+		const pool = new Pool({
+			connectionString: c.env.HYPERDRIVE.connectionString,
+		});
 		const db = drizzle(pool);
 
 		try {
@@ -95,12 +109,12 @@ app.post('/interactions', async (c) => {
 			if (!userId) {
 				return c.json({
 					type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-					data: { content: 'Could not identify user.' },
+					data: { content: "Could not identify user." },
 				});
 			}
 
 			switch (commandName) {
-				case 'add-friend': {
+				case "add-friend": {
 					const friendName = interaction.data.options[0].value;
 
 					// Insert friend with current date as lastRemindedAt
@@ -112,23 +126,34 @@ app.post('/interactions', async (c) => {
 
 					return c.json({
 						type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-						data: { content: `Added **${friendName}** to your friend reminder list!` },
+						data: {
+							content: `Added **${friendName}** to your friend reminder list!`,
+						},
 					});
 				}
 
-				case 'list-friends': {
-					const friends = await db.select().from(friendsTable).where(eq(friendsTable.discordUserId, userId));
+				case "list-friends": {
+					const friends = await db
+						.select()
+						.from(friendsTable)
+						.where(eq(friendsTable.discordUserId, userId));
 
 					if (friends.length === 0) {
 						return c.json({
 							type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-							data: { content: 'You have no friends in your reminder list yet. Use `/add-friend` to add one!' },
+							data: {
+								content:
+									"You have no friends in your reminder list yet. Use `/add-friend` to add one!",
+							},
 						});
 					}
 
 					const friendsList = friends
-						.map((f) => `• **${f.friendName}** (last reminded: ${f.lastRemindedAt.toLocaleDateString()})`)
-						.join('\n');
+						.map(
+							(f) =>
+								`• **${f.friendName}** (last reminded: ${f.lastRemindedAt.toLocaleDateString()})`,
+						)
+						.join("\n");
 
 					return c.json({
 						type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
@@ -136,45 +161,65 @@ app.post('/interactions', async (c) => {
 					});
 				}
 
-				case 'remove-friend': {
+				case "remove-friend": {
 					const friendName = interaction.data.options[0].value;
 
 					const result = await db
 						.delete(friendsTable)
-						.where(and(eq(friendsTable.discordUserId, userId), eq(friendsTable.friendName, friendName)));
+						.where(
+							and(
+								eq(friendsTable.discordUserId, userId),
+								eq(friendsTable.friendName, friendName),
+							),
+						);
 
 					return c.json({
 						type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-						data: { content: `Removed **${friendName}** from your friend reminder list.` },
+						data: {
+							content: `Removed **${friendName}** from your friend reminder list.`,
+						},
 					});
 				}
 
-				case 'remind-me': {
+				case "remind-me": {
 					// Get all friends for this user
-					const friends = await db.select().from(friendsTable).where(eq(friendsTable.discordUserId, userId));
+					const friends = await db
+						.select()
+						.from(friendsTable)
+						.where(eq(friendsTable.discordUserId, userId));
 
 					if (friends.length === 0) {
 						return c.json({
 							type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-							data: { content: 'You have no friends in your reminder list yet. Use `/add-friend` to add some!' },
+							data: {
+								content:
+									"You have no friends in your reminder list yet. Use `/add-friend` to add some!",
+							},
 						});
 					}
 
 					// Get last recommended friend (most recently reminded)
 					const lastReminded = friends.reduce((latest, friend) =>
-						!latest || friend.lastRemindedAt > latest.lastRemindedAt ? friend : latest,
+						!latest || friend.lastRemindedAt > latest.lastRemindedAt
+							? friend
+							: latest,
 					);
 
 					const selectedFriend = selectFriendWeighted(
 						friends,
 						// Only exclude if reminded today
-						new Date().toDateString() === lastReminded.lastRemindedAt.toDateString() ? lastReminded.friendName : null,
+						new Date().toDateString() ===
+							lastReminded.lastRemindedAt.toDateString()
+							? lastReminded.friendName
+							: null,
 					);
 
 					if (!selectedFriend) {
 						return c.json({
 							type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-							data: { content: 'Could not select a friend to remind you about.' },
+							data: {
+								content: "Could not select a friend to remind you about.",
+							},
 						});
 					}
 
@@ -182,18 +227,25 @@ app.post('/interactions', async (c) => {
 					await db
 						.update(friendsTable)
 						.set({ lastRemindedAt: new Date() })
-						.where(and(eq(friendsTable.discordUserId, userId), eq(friendsTable.friendName, selectedFriend)));
+						.where(
+							and(
+								eq(friendsTable.discordUserId, userId),
+								eq(friendsTable.friendName, selectedFriend),
+							),
+						);
 
 					return c.json({
 						type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-						data: { content: `💭 Hey! Maybe reach out to **${selectedFriend}** today!` },
+						data: {
+							content: `💭 Hey! Maybe reach out to **${selectedFriend}** today!`,
+						},
 					});
 				}
 
 				default:
 					return c.json({
 						type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-						data: { content: 'Unknown command' },
+						data: { content: "Unknown command" },
 					});
 			}
 		} finally {
@@ -201,10 +253,10 @@ app.post('/interactions', async (c) => {
 		}
 	}
 
-	return c.text('Unknown interaction type', 400);
+	return c.text("Unknown interaction type", 400);
 });
 
-app.get('/', (c) => c.text('Discord Reminder Bot is running!'));
+app.get("/", (c) => c.text("Discord Reminder Bot is running!"));
 
 // Scheduled event handler for daily reminders
 async function sendDailyReminders(env: Bindings) {
@@ -223,12 +275,18 @@ async function sendDailyReminders(env: Bindings) {
 			if (friends.length === 0) continue;
 
 			// Get last recommended friend (most recently reminded)
-			const lastReminded = friends.reduce((latest, friend) => (!latest || friend.lastRemindedAt > latest.lastRemindedAt ? friend : latest));
+			const lastReminded = friends.reduce((latest, friend) =>
+				!latest || friend.lastRemindedAt > latest.lastRemindedAt
+					? friend
+					: latest,
+			);
 
 			const selectedFriend = selectFriendWeighted(
 				friends,
 				// Only exclude if reminded today
-				new Date().toDateString() === lastReminded.lastRemindedAt.toDateString() ? lastReminded.friendName : null,
+				new Date().toDateString() === lastReminded.lastRemindedAt.toDateString()
+					? lastReminded.friendName
+					: null,
 			);
 
 			if (!selectedFriend) continue;
@@ -237,35 +295,46 @@ async function sendDailyReminders(env: Bindings) {
 			await db
 				.update(friendsTable)
 				.set({ lastRemindedAt: new Date() })
-				.where(and(eq(friendsTable.discordUserId, userId), eq(friendsTable.friendName, selectedFriend)));
+				.where(
+					and(
+						eq(friendsTable.discordUserId, userId),
+						eq(friendsTable.friendName, selectedFriend),
+					),
+				);
 
 			// Send DM to user via Discord API
 			try {
 				// Create DM channel
-				const dmChannelResponse = await fetch('https://discord.com/api/v10/users/@me/channels', {
-					method: 'POST',
-					headers: {
-						Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
-						'Content-Type': 'application/json',
+				const dmChannelResponse = await fetch(
+					"https://discord.com/api/v10/users/@me/channels",
+					{
+						method: "POST",
+						headers: {
+							Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
+							"Content-Type": "application/json",
+						},
+						body: JSON.stringify({
+							recipient_id: userId,
+						}),
 					},
-					body: JSON.stringify({
-						recipient_id: userId,
-					}),
-				});
+				);
 
 				const dmChannel = (await dmChannelResponse.json()) as { id: string };
 
 				// Send message
-				await fetch(`https://discord.com/api/v10/channels/${dmChannel.id}/messages`, {
-					method: 'POST',
-					headers: {
-						Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
-						'Content-Type': 'application/json',
+				await fetch(
+					`https://discord.com/api/v10/channels/${dmChannel.id}/messages`,
+					{
+						method: "POST",
+						headers: {
+							Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
+							"Content-Type": "application/json",
+						},
+						body: JSON.stringify({
+							content: `💭 Daily Reminder: Maybe reach out to **${selectedFriend}** today!`,
+						}),
 					},
-					body: JSON.stringify({
-						content: `💭 Daily Reminder: Maybe reach out to **${selectedFriend}** today!`,
-					}),
-				});
+				);
 			} catch (error) {
 				console.error(`Failed to send DM to user ${userId}:`, error);
 			}
@@ -277,7 +346,11 @@ async function sendDailyReminders(env: Bindings) {
 
 export default {
 	fetch: app.fetch,
-	async scheduled(controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
+	async scheduled(
+		controller: ScheduledController,
+		env: Bindings,
+		ctx: ExecutionContext,
+	) {
 		ctx.waitUntil(sendDailyReminders(env));
 	},
 } satisfies ExportedHandler<Bindings>;

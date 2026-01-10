@@ -10,11 +10,17 @@
 	"compatibility_flags": ["nodejs_compat"],
 	"observability": {
 		"enabled": true,
+		"traces": { "enabled": true }
 	},
 
-	"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "794258287b6e433e8d22a17640d44599" }],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "794258287b6e433e8d22a17640d44599"
+		}
+	],
 
 	"triggers": {
-		"crons": ["0 15 * * *"],
-	},
+		"crons": ["0 15 * * *"]
+	}
 }
