@@ -1,3 +1,0 @@
-[submodule "mini-lsm"]
-	path = mini-lsm
-	url = git@github.com:prydt/mini-lsm.git
